@@ -33,7 +33,7 @@ docker compose up -d --wait
 ./mvnw spring-boot:run
 ```
 
-PostgreSQLはホストの`127.0.0.1:5433`だけで待ち受けます。既定のPostgreSQLポート5432は既存サービスと競合していたため、このアプリでは5433を使います。`.env`の接続先を変更する場合は、[compose.yaml](compose.yaml)のホスト側ポートも合わせて変更してください。
+PostgreSQLはホストの`127.0.0.1:5433`だけで待ち受けます。このプロジェクトでは、標準の5432番ポートと区別するため、ホスト側に5433番を割り当てています。`.env`の接続先を変更する場合は、[compose.yaml](compose.yaml)のホスト側ポートも合わせて変更してください。
 
 アプリの起動後、別のターミナルからhealth endpointを確認します。
 
