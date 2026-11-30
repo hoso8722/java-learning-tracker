@@ -1,6 +1,6 @@
 # Data Architecture & Persistence Layer
 
-The proposed initial data layer has two related entities stored in one local PostgreSQL database. The application has not been implemented yet, so database settings, repositories, and mappings below are design proposals rather than discovered runtime configuration.
+The proposed initial data layer has two related entities stored in one local PostgreSQL database. The Spring Boot application skeleton is in place, but database settings, repositories, and entity mappings are not implemented yet.
 
 ## Database Configuration
 

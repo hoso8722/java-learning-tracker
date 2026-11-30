@@ -1,13 +1,13 @@
 # API & Service Communication Contracts
 
-この文書は、Java Learning Trackerの初期版に対するAPI契約案です。アプリケーションは未実装のため、以下のサービス、エンドポイント、DTOは実装前の提案です。
+この文書は、Java Learning TrackerのAPI契約です。アプリの起動基盤とhealth endpointは実装済みです。記事カタログと学習記録のエンドポイントは、後続フェーズの提案です。
 
 ## Service Catalog
 
 | Service | Port | Category | Purpose |
 | --- | ---: | --- | --- |
-| java-learning-tracker | 8080 | API Layer | 記事カタログと学習状況を管理する単一のSpring Boot REST API |
-| PostgreSQL | 5432 | Infrastructure | 記事情報と学習記録を永続化するローカルデータベース |
+| java-learning-tracker | 8080 | API Layer | ループバックで待ち受けるSpring Boot REST API。記事カタログと学習状況の機能を段階的に追加する |
+| PostgreSQL（planned） | 5432 | Infrastructure | 記事情報と学習記録を永続化するローカルデータベース |
 
 ## API Endpoints Inventory
 
@@ -25,7 +25,7 @@
 
 | Service | Endpoint | Custom Metrics |
 | --- | --- | --- |
-| java-learning-tracker | /actuator/health | 初期版では独自メトリクスを設けない |
+| java-learning-tracker | /actuator/health | 実装済み。独自メトリクスは設けない |
 
 ## DTOs & Contracts
 

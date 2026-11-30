@@ -45,7 +45,7 @@ Repositoryが永続化の境界となる。PostgreSQLのスキーマ変更はマ
 | 領域 | 選定案 | 備考 |
 | --- | --- | --- |
 | 言語 | Java 21 | 学習ロードマップの基準に合わせる |
-| Web | Spring Boot、Spring MVC | 使用する安定バージョンは実装開始時にJDK 21との互換性を確認して固定する |
+| Web | Spring Boot 4.2.0、Spring MVC | 公式要件でJava 17以上に対応することを確認し、Java 21で使用する |
 | ビルド | Maven | 既存記事で学ぶMavenの内容を活用する |
 | 永続化 | Spring Data JPA | Repositoryとトランザクションを学習する |
 | データベース | PostgreSQL | Docker Composeでローカル開発環境を用意する案 |
@@ -54,7 +54,9 @@ Repositoryが永続化の境界となる。PostgreSQLのスキーマ変更はマ
 | ヘルスチェック | Spring Boot Actuator | 初期版ではhealth情報だけをローカルから確認する |
 | APIテスト | JUnit、Springのテスト機能 | 単体テストとHTTP境界のテストを段階的に追加する |
 
-依存ライブラリのバージョンは、実装開始時点でサポート状況とJDK 21との互換性を確認して決める。
+Spring Bootの親POMで管理される依存バージョンを基本とし、追加するライブラリは実装時にサポート状況とJDK 21との互換性を確認して固定する。
+
+Spring Boot 4.2.0のJava要件は[公式ドキュメント](https://docs.spring.io/spring-boot/4.2/system-requirements.html)で確認した。将来バージョンを更新する場合は、JDK 21の対応状況を改めて確認する。
 
 ## 4. 実行・ネットワーク境界
 
