@@ -22,14 +22,18 @@ Javaの記事を読みながら、学習状況、メモ、疑問点、演習の�
 - 記事本文やブログの`drafts/`は編集せず、記事IDなどの情報と学習記録だけを扱う
 - ローカルPCでの利用を前提とし、外部公開しない
 
-## アプリの起動確認
+## PostgreSQLとアプリの起動
 
-JDK 21を用意し、リポジトリのルートで次のコマンドを実行します。
+JDK 21とDocker Composeを用意します。`.env.example`を`.env`へコピーし、ローカル利用専用の`DB_USER`と`DB_PASSWORD`を設定してください。`.env`はGit管理対象外です。
 
 ```bash
+cp .env.example .env
+docker compose up -d --wait
 ./mvnw test
 ./mvnw spring-boot:run
 ```
+
+PostgreSQLはホストの`127.0.0.1:5433`だけで待ち受けます。既定のPostgreSQLポート5432は既存サービスと競合していたため、このアプリでは5433を使います。`.env`の接続先を変更する場合は、[compose.yaml](compose.yaml)のホスト側ポートも合わせて変更してください。
 
 アプリの起動後、別のターミナルからhealth endpointを確認します。
 
@@ -37,4 +41,4 @@ JDK 21を用意し、リポジトリのルートで次のコマンドを実行�
 curl --fail http://127.0.0.1:8080/actuator/health
 ```
 
-正常時は応答に`"status":"UP"`が含まれます。実際の応答にはhealth groupの状態も含まれます。アプリは`127.0.0.1`だけで待ち受けるため、別の端末から接続できません。停止するときは起動したターミナルで`Ctrl+C`を押します。
+正常時は応答に`"status":"UP"`が含まれ、DB接続もhealth checkに含まれます。アプリは`127.0.0.1`だけで待ち受けるため、別の端末から接続できません。停止するときはアプリを起動したターミナルで`Ctrl+C`を押し、DBは`docker compose down`で停止します。DBのデータは名前付きボリュームに残ります。

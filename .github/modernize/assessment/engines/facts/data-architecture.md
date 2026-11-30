@@ -1,24 +1,24 @@
 # Data Architecture & Persistence Layer
 
-The proposed initial data layer has two related entities stored in one local PostgreSQL database. The Spring Boot application skeleton is in place, but database settings, repositories, and entity mappings are not implemented yet.
+The application now connects to a local PostgreSQL database and applies an initial Flyway migration for the `articles` and `learning_progress` tables. Java entity mappings and repositories remain planned for later phases.
 
 ## Database Configuration
 
 | Service/Module | DB Type | Profile | Driver | Connection | Migration Tool |
 |---|---|---|---|---|---|
-| java-learning-tracker | PostgreSQL, proposed | local development | PostgreSQL JDBC driver, planned | Local database; exact URL and pool settings to be selected during implementation | Flyway, proposed |
+| java-learning-tracker | PostgreSQL | local development | PostgreSQL JDBC driver | `jdbc:postgresql://127.0.0.1:5433/java_learning_tracker`; credentials are externalized; Spring Boot uses its default HikariCP pool | Flyway `V1__create_article_and_learning_progress_tables.sql` |
 
-No database profile, driver dependency, connection pool, or migration has been configured yet. Schema changes are planned to use versioned Flyway migrations rather than ORM-generated schema updates. Credentials must be provided outside source control.
+The database is provided by Docker Compose and bound to the host loopback interface. Schema changes use versioned Flyway migrations rather than ORM-generated schema updates. Credentials are loaded from the ignored local `.env` file or environment variables.
 
 ## Data Ownership per Service
 
 | Service | Tables Owned | ORM Framework | Caching | Notes |
 |---|---|---|---|---|
-| java-learning-tracker | Article, LearningProgress, planned | Spring Data JPA, proposed | None planned | Single application and database; schema is not implemented |
+| java-learning-tracker | `articles`, `learning_progress` | None; Spring JDBC and Flyway are used for database access and migrations | None | One local PostgreSQL database; the initial schema exists, but Java entities and repositories do not |
 
 ## Entity Model
 
-The planned model separates article catalog data from per-article learning state. Article and LearningProgress will have a one-to-one relationship; the service will create the initial progress record when an article is registered.
+The database schema separates article catalog data from per-article learning state. Article and LearningProgress have a one-to-one relationship; Java entity mappings and article registration behavior will be added in later phases.
 
 <!-- mermaid-checked: every attribute is `<type> <name> [<key>] ["<description>"]` with at most one of PK/FK/UK, no \n in descriptions, no {} in descriptions, every relationship label is double-quoted -->
 ~~~mermaid
@@ -44,7 +44,7 @@ erDiagram
     }
 ~~~
 
-The design source is [data-model.md](../../../../../docs/data-model.md). Entity classes, ORM mappings, transaction annotations, and source file paths do not exist yet.
+The design source is [data-model.md](../../../../../docs/data-model.md). The migration creates the tables and constraints, but entity classes, ORM mappings, transaction annotations, and repositories do not exist yet.
 
 ## Key Repository Methods
 
@@ -61,7 +61,7 @@ No application cache is planned for the initial version. The local article catal
 
 ## Data Ownership Boundaries
 
-The application will own its Article and LearningProgress tables in a database dedicated to this application. One application service will read and write both entities through repositories; there are no other services, shared database consumers, or cross-service data access paths.
+The application owns its Article and LearningProgress tables in a database dedicated to this application. Application services and repositories will be added in later phases; there are no other services, shared database consumers, or cross-service data access paths.
 
 The application will not read, edit, or synchronize the source blog's Markdown files. Article identifiers and metadata will be entered through the API in the initial version.
 

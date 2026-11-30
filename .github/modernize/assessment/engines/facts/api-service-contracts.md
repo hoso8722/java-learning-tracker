@@ -7,7 +7,7 @@
 | Service | Port | Category | Purpose |
 | --- | ---: | --- | --- |
 | java-learning-tracker | 8080 | API Layer | ループバックで待ち受けるSpring Boot REST API。記事カタログと学習状況の機能を段階的に追加する |
-| PostgreSQL（planned） | 5432 | Infrastructure | 記事情報と学習記録を永続化するローカルデータベース |
+| PostgreSQL | 5433 | Infrastructure | 記事情報と学習記録を永続化するローカルデータベース |
 
 ## API Endpoints Inventory
 
@@ -25,7 +25,7 @@
 
 | Service | Endpoint | Custom Metrics |
 | --- | --- | --- |
-| java-learning-tracker | /actuator/health | 実装済み。独自メトリクスは設けない |
+| java-learning-tracker | /actuator/health | 実装済み。PostgreSQLの接続状態を含み、独自メトリクスは設けない |
 
 ## DTOs & Contracts
 
@@ -54,7 +54,7 @@ DTOの入出力フィールドは[データモデル](../../../../../docs/data-m
 
 | Service | Web | Data Access | Discovery | Gateway | Actuator | Cache | Metrics |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| java-learning-tracker | Spring MVC | Spring Data JPA | None | None | Health endpoint proposed | None | None |
+| java-learning-tracker | Spring MVC | Spring JDBC and Flyway; Spring Data JPA planned | None | None | Health endpoint and database health check implemented | None | None |
 | PostgreSQL | N/A | Relational database | None | None | Database health checked by application | None | None |
 
 ## Service Communication Sequence
