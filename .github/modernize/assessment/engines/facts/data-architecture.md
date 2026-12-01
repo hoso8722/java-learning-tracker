@@ -1,6 +1,6 @@
 # Data Architecture & Persistence Layer
 
-The application stores article catalog data and learning progress in PostgreSQL, with Flyway managing the schema and Spring JDBC repositories handling persistence. Article registration creates the article and its initial progress row; retrieval returns both records together.
+The application stores article catalog data and learning progress in PostgreSQL, with Flyway managing the schema and Spring JDBC repositories handling persistence. Article registration creates the article and its initial progress row; the API reads and updates each article's progress.
 
 ## Database Configuration
 
@@ -14,7 +14,7 @@ The database is provided by Docker Compose and bound to the host loopback interf
 
 | Service | Tables Owned | ORM Framework | Caching | Notes |
 |---|---|---|---|---|
-| java-learning-tracker | `articles`, `learning_progress` | None; Spring JDBC repositories and Flyway | None | Registration writes both tables transactionally; catalog reads join them |
+| java-learning-tracker | `articles`, `learning_progress` | None; Spring JDBC repositories and Flyway | None | Registration writes both tables transactionally; progress updates write server-side timestamps |
 
 ## Entity Model
 
@@ -51,7 +51,7 @@ The design source is [data-model.md](../../../../../docs/data-model.md). The V1 
 | Service | Repository | Notable Methods | Purpose |
 |---|---|---|---|
 | java-learning-tracker | `ArticleRepository` (`src/main/java/dev/learningtracker/article/ArticleRepository.java`) | `insert(NewArticle): Article`, `findCatalogEntryById(String): Optional<ArticleCatalogEntry>`, `findCatalogPage(int, long): List<ArticleCatalogEntry>`, `count(): long` | Register, retrieve, and page through articles with their progress |
-| java-learning-tracker | `LearningProgressRepository` (`src/main/java/dev/learningtracker/progress/LearningProgressRepository.java`) | `createInitialProgress(String): void` | Create the default NOT_STARTED progress row for a registered article |
+| java-learning-tracker | `LearningProgressRepository` (`src/main/java/dev/learningtracker/progress/LearningProgressRepository.java`) | `createInitialProgress(String): void`, `findByArticleId(String): Optional<LearningProgress>`, `update(String, LearningStatus, String, String, ExerciseStatus): Optional<LearningProgress>` | Create, retrieve, and update article learning progress; successful updates set timestamps in PostgreSQL |
 
 Both repositories use Spring JDBC. Article uniqueness is enforced by the database primary key, and the application translates duplicate-key errors into HTTP 409.
 
@@ -61,7 +61,7 @@ No application cache is planned for the initial version. The local article catal
 
 ## Data Ownership Boundaries
 
-The application owns its Article and LearningProgress tables in a database dedicated to this application. Article registration coordinates both repository writes in one transaction. There are no other services, shared database consumers, or cross-service data access paths.
+The application owns its Article and LearningProgress tables in a database dedicated to this application. Article registration coordinates both repository writes in one transaction, and the learning-progress service updates one progress row through its repository. There are no other services, shared database consumers, or cross-service data access paths.
 
 The application will not read, edit, or synchronize the source blog's Markdown files. Article identifiers and metadata will be entered through the API in the initial version.
 

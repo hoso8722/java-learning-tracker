@@ -93,7 +93,7 @@ public class ApiExceptionHandler {
 		ProblemDetail problem = createProblem(
 				HttpStatus.BAD_REQUEST,
 				"Invalid request body",
-				"Request body is not valid JSON.",
+				"Request body could not be read or contains invalid values.",
 				request);
 		return ResponseEntity.badRequest().body(problem);
 	}
