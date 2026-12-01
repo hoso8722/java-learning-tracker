@@ -76,3 +76,21 @@ curl --fail "http://127.0.0.1:8080/api/v1/articles?page=0&size=20"
 ```
 
 一覧の応答には記事と学習状況をまとめた`items`、現在のページ、ページサイズ、総件数、総ページ数が含まれます。並び順はシリーズID、記事の表示順、記事IDです。
+
+## 学習状況を更新する
+
+`GET /api/v1/articles/{articleId}/progress`で学習状況を取得し、`PUT`で状態やメモを置き換えます。`status`と`exerciseStatus`には`NOT_STARTED`、`IN_PROGRESS`、`COMPLETED`のいずれかを指定してください。`notes`と`questions`は省略可能なテキストで、`null`を指定すると値を消去します。
+
+```bash
+curl --include http://127.0.0.1:8080/api/v1/articles/java-basics-01/progress
+curl --include --request PUT http://127.0.0.1:8080/api/v1/articles/java-basics-01/progress \
+  --header "Content-Type: application/json" \
+  --data '{
+    "status": "IN_PROGRESS",
+    "notes": "コレクションの記事を読んだ",
+    "questions": "ListとSetの使い分けを復習する",
+    "exerciseStatus": "IN_PROGRESS"
+  }'
+```
+
+更新に成功するとHTTP `200 OK`と更新後の学習状況が返ります。`lastStudiedAt`と`updatedAt`はサーバーが設定します。必須の状態値がない場合や状態値が不正な場合はHTTP `400 Bad Request`、登録されていない記事IDにはHTTP `404 Not Found`が返ります。
