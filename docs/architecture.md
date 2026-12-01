@@ -19,7 +19,7 @@ Application Service
     │ 業務ルールとトランザクション境界
     ▼
 Repository
-    │ Spring Data JPA
+    │ Spring JDBC
     ▼
 PostgreSQL
 ```
@@ -47,7 +47,7 @@ Repositoryが永続化の境界となる。PostgreSQLのスキーマ変更はマ
 | 言語 | Java 21 | 学習ロードマップの基準に合わせる |
 | Web | Spring Boot 4.2.0、Spring MVC | 公式要件でJava 17以上に対応することを確認し、Java 21で使用する |
 | ビルド | Maven | 既存記事で学ぶMavenの内容を活用する |
-| 永続化 | Spring Data JPA | Repositoryとトランザクションを学習する |
+| 永続化 | Spring JDBC | SQLとRepository、トランザクションを学習する |
 | データベース | PostgreSQL 18 | Docker Composeでローカル開発環境を用意し、ホストの5433番ポートで待ち受ける |
 | スキーマ管理 | Flyway | DBスキーマの変更履歴を管理する |
 | 入力検証 | Jakarta Bean Validation | DTOの入力検証に使う |

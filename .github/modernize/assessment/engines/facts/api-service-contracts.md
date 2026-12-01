@@ -1,6 +1,6 @@
 # API & Service Communication Contracts
 
-この文書は、Java Learning TrackerのAPI契約です。アプリの起動基盤とhealth endpointは実装済みです。記事カタログと学習記録のエンドポイントは、後続フェーズの提案です。
+この文書は、Java Learning TrackerのAPI契約です。アプリの起動基盤、health endpoint、記事登録APIを実装済みです。記事の取得と学習記録のエンドポイントは後続フェーズで実装します。
 
 ## Service Catalog
 
@@ -11,15 +11,15 @@
 
 ## API Endpoints Inventory
 
-| Service | Method | Path | Request Type | Response Type |
-| --- | --- | --- | --- | --- |
-| java-learning-tracker | POST | /api/v1/articles | ArticleCreateRequest | ArticleResponse、201 |
-| java-learning-tracker | GET | /api/v1/articles | query: q, seriesId, status, page, size | ArticlePageResponse、200 |
-| java-learning-tracker | GET | /api/v1/articles/{articleId} | path: articleId | ArticleDetailResponse、200または404 |
-| java-learning-tracker | PUT | /api/v1/articles/{articleId}/progress | LearningProgressUpdateRequest | LearningProgressResponse、200または400・404 |
-| java-learning-tracker | GET | /api/v1/articles/{articleId}/progress | path: articleId | LearningProgressResponse、200または404 |
+| Service | Method | Path | Request Type | Response Type | Status |
+| --- | --- | --- | --- | --- | --- |
+| java-learning-tracker | POST | /api/v1/articles | ArticleCreateRequest | ArticleResponse | 実装済み: 201、400、409 |
+| java-learning-tracker | GET | /api/v1/articles | query: q, seriesId, status, page, size | ArticlePageResponse | 後続フェーズ |
+| java-learning-tracker | GET | /api/v1/articles/{articleId} | path: articleId | ArticleDetailResponse | 後続フェーズ |
+| java-learning-tracker | PUT | /api/v1/articles/{articleId}/progress | LearningProgressUpdateRequest | LearningProgressResponse | 後続フェーズ |
+| java-learning-tracker | GET | /api/v1/articles/{articleId}/progress | path: articleId | LearningProgressResponse | 後続フェーズ |
 
-重複した記事IDの登録には409を返します。入力不備には400を返します。APIのパスは初期案であり、実装前レビューで確定します。
+記事登録では、記事IDとシリーズIDを小文字英数字とハイフンの形式に限定し、タイトルを必須とします。`sortOrder`には0以上の整数を指定し、URLは省略できます。重複した記事IDには409、入力不備には400をProblem Details形式で返します。
 
 ## Management & Observability Endpoints
 
@@ -31,15 +31,15 @@
 
 | DTO | Role |
 | --- | --- |
-| ArticleCreateRequest | 記事カタログ作成の要求本文 |
-| ArticleResponse | 記事カタログの応答 |
+| ArticleCreateRequest | 記事カタログ作成の要求本文。`id`, `title`, `seriesId`, `url`, `sortOrder`を受け取る |
+| ArticleResponse | 登録された記事情報と`createdAt`、`updatedAt`を返す |
 | ArticleDetailResponse | 記事情報と学習状況をまとめる応答 |
 | ArticlePageResponse | ページ情報を含む記事一覧の応答 |
 | LearningProgressUpdateRequest | 学習状況更新の要求本文 |
 | LearningProgressResponse | 学習状況の応答 |
-| ApiErrorResponse | HTTPエラーのProblem Details応答 |
+| ProblemDetail | SpringのProblem Details応答。入力不備はフィールド名を含む |
 
-DTOの入出力フィールドは[データモデル](../../../../../docs/data-model.md)と要件定義に基づいて実装時に確定します。Java recordなどの不変DTOを優先します。シリアライズ形式はJSONです。
+記事登録のDTOはJava recordで定義し、シリアライズ形式はJSONです。その他のDTOは後続機能の実装時に確定します。
 
 ## Communication Patterns
 
@@ -54,7 +54,7 @@ DTOの入出力フィールドは[データモデル](../../../../../docs/data-m
 
 | Service | Web | Data Access | Discovery | Gateway | Actuator | Cache | Metrics |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| java-learning-tracker | Spring MVC | Spring JDBC and Flyway; Spring Data JPA planned | None | None | Health endpoint and database health check implemented | None | None |
+| java-learning-tracker | Spring MVC | Spring JDBC repositories and Flyway | None | None | Health endpoint and database health check implemented | None | None |
 | PostgreSQL | N/A | Relational database | None | None | Database health checked by application | None | None |
 
 ## Service Communication Sequence
