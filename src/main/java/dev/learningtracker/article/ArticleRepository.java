@@ -3,15 +3,36 @@ package dev.learningtracker.article;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import dev.learningtracker.progress.LearningProgressRowMapper;
+
 @Repository
 public class ArticleRepository {
 
 	private static final RowMapper<Article> ARTICLE_ROW_MAPPER = ArticleRepository::mapArticle;
+	private static final LearningProgressRowMapper LEARNING_PROGRESS_ROW_MAPPER = new LearningProgressRowMapper();
+	private static final RowMapper<ArticleCatalogEntry> CATALOG_ENTRY_ROW_MAPPER = (resultSet, rowNumber) ->
+			new ArticleCatalogEntry(
+					mapArticle(resultSet, rowNumber),
+					LEARNING_PROGRESS_ROW_MAPPER.mapRow(resultSet, rowNumber));
+	private static final String CATALOG_SELECT = """
+			SELECT a.id, a.title, a.series_id, a.url, a.sort_order, a.created_at, a.updated_at,
+			       p.article_id AS progress_article_id,
+			       p.status AS progress_status,
+			       p.notes AS progress_notes,
+			       p.questions AS progress_questions,
+			       p.exercise_status AS progress_exercise_status,
+			       p.last_studied_at AS progress_last_studied_at,
+			       p.updated_at AS progress_updated_at
+			FROM articles a
+			JOIN learning_progress p ON p.article_id = a.id
+			""";
 
 	private final JdbcTemplate jdbcTemplate;
 
@@ -31,6 +52,33 @@ public class ArticleRepository {
 				article.seriesId(),
 				article.url(),
 				article.sortOrder());
+	}
+
+	public Optional<ArticleCatalogEntry> findCatalogEntryById(String articleId) {
+		List<ArticleCatalogEntry> entries = jdbcTemplate.query(
+				CATALOG_SELECT + "WHERE a.id = ?",
+				CATALOG_ENTRY_ROW_MAPPER,
+				articleId);
+		return entries.stream().findFirst();
+	}
+
+	public List<ArticleCatalogEntry> findCatalogPage(int size, long offset) {
+		return jdbcTemplate.query(
+				CATALOG_SELECT + """
+						ORDER BY a.series_id, a.sort_order, a.id
+						LIMIT ? OFFSET ?
+						""",
+				CATALOG_ENTRY_ROW_MAPPER,
+				size,
+				offset);
+	}
+
+	public long count() {
+		return jdbcTemplate.queryForObject("""
+				SELECT COUNT(*)
+				FROM articles a
+				JOIN learning_progress p ON p.article_id = a.id
+				""", Long.class);
 	}
 
 	private static Article mapArticle(ResultSet resultSet, int rowNumber) throws SQLException {

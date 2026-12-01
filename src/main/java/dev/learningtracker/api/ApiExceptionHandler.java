@@ -9,10 +9,13 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import dev.learningtracker.article.ArticleNotFoundException;
 import dev.learningtracker.article.DuplicateArticleException;
+import dev.learningtracker.article.InvalidPaginationException;
 
 @RestControllerAdvice
 public class ApiExceptionHandler {
@@ -27,6 +30,42 @@ public class ApiExceptionHandler {
 				exception.getMessage(),
 				request);
 		return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+	}
+
+	@ExceptionHandler(ArticleNotFoundException.class)
+	public ResponseEntity<ProblemDetail> handleArticleNotFound(
+			ArticleNotFoundException exception,
+			HttpServletRequest request) {
+		ProblemDetail problem = createProblem(
+				HttpStatus.NOT_FOUND,
+				"Article not found",
+				exception.getMessage(),
+				request);
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+	}
+
+	@ExceptionHandler(InvalidPaginationException.class)
+	public ResponseEntity<ProblemDetail> handleInvalidPagination(
+			InvalidPaginationException exception,
+			HttpServletRequest request) {
+		ProblemDetail problem = createProblem(
+				HttpStatus.BAD_REQUEST,
+				"Invalid pagination",
+				exception.getMessage(),
+				request);
+		return ResponseEntity.badRequest().body(problem);
+	}
+
+	@ExceptionHandler(MethodArgumentTypeMismatchException.class)
+	public ResponseEntity<ProblemDetail> handleInvalidQueryParameter(
+			MethodArgumentTypeMismatchException exception,
+			HttpServletRequest request) {
+		ProblemDetail problem = createProblem(
+				HttpStatus.BAD_REQUEST,
+				"Invalid query parameter",
+				"Query parameter '%s' has an invalid value.".formatted(exception.getName()),
+				request);
+		return ResponseEntity.badRequest().body(problem);
 	}
 
 	@ExceptionHandler(MethodArgumentNotValidException.class)
