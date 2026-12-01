@@ -1,6 +1,6 @@
 # Data Architecture & Persistence Layer
 
-The application stores article catalog data and learning progress in PostgreSQL, with Flyway managing the schema and Spring JDBC repositories handling persistence. Article registration creates the article and its initial learning-progress row in one transaction.
+The application stores article catalog data and learning progress in PostgreSQL, with Flyway managing the schema and Spring JDBC repositories handling persistence. Article registration creates the article and its initial progress row; retrieval returns both records together.
 
 ## Database Configuration
 
@@ -14,11 +14,11 @@ The database is provided by Docker Compose and bound to the host loopback interf
 
 | Service | Tables Owned | ORM Framework | Caching | Notes |
 |---|---|---|---|---|
-| java-learning-tracker | `articles`, `learning_progress` | None; Spring JDBC repositories and Flyway | None | Article registration writes both tables in one transaction |
+| java-learning-tracker | `articles`, `learning_progress` | None; Spring JDBC repositories and Flyway | None | Registration writes both tables transactionally; catalog reads join them |
 
 ## Entity Model
 
-The database schema separates article catalog data from per-article learning state. Article and LearningProgress have a one-to-one relationship. The application uses an Article record as a JDBC-mapped value and does not use ORM entity mappings.
+The database schema separates article catalog data from per-article learning state. Article and LearningProgress have a one-to-one relationship. The application uses Java records as JDBC-mapped values and does not use ORM entity mappings.
 
 <!-- mermaid-checked: every attribute is `<type> <name> [<key>] ["<description>"]` with at most one of PK/FK/UK, no \n in descriptions, no {} in descriptions, every relationship label is double-quoted -->
 ~~~mermaid
@@ -50,7 +50,7 @@ The design source is [data-model.md](../../../../../docs/data-model.md). The V1 
 
 | Service | Repository | Notable Methods | Purpose |
 |---|---|---|---|
-| java-learning-tracker | `ArticleRepository` (`src/main/java/dev/learningtracker/article/ArticleRepository.java`) | `insert(NewArticle): Article` | Insert an article and return its database-generated timestamps |
+| java-learning-tracker | `ArticleRepository` (`src/main/java/dev/learningtracker/article/ArticleRepository.java`) | `insert(NewArticle): Article`, `findCatalogEntryById(String): Optional<ArticleCatalogEntry>`, `findCatalogPage(int, long): List<ArticleCatalogEntry>`, `count(): long` | Register, retrieve, and page through articles with their progress |
 | java-learning-tracker | `LearningProgressRepository` (`src/main/java/dev/learningtracker/progress/LearningProgressRepository.java`) | `createInitialProgress(String): void` | Create the default NOT_STARTED progress row for a registered article |
 
 Both repositories use Spring JDBC. Article uniqueness is enforced by the database primary key, and the application translates duplicate-key errors into HTTP 409.

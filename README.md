@@ -60,3 +60,19 @@ curl --include --request POST http://127.0.0.1:8080/api/v1/articles \
 ```
 
 登録に成功するとHTTP `201 Created`と記事情報が返ります。同じ記事IDを再度登録するとHTTP `409 Conflict`、入力に不備がある場合はHTTP `400 Bad Request`になります。
+
+## 記事を取得する
+
+記事IDを指定すると記事情報と学習状況を取得できます。登録されていないIDにはHTTP `404 Not Found`が返ります。
+
+```bash
+curl --fail http://127.0.0.1:8080/api/v1/articles/java-basics-01
+```
+
+記事一覧は`GET /api/v1/articles`で取得します。`page`は0始まりで、初期ページは0、初期件数は20件です。`size`には1から100までを指定できます。検索条件は後続フェーズで追加します。
+
+```bash
+curl --fail "http://127.0.0.1:8080/api/v1/articles?page=0&size=20"
+```
+
+一覧の応答には記事と学習状況をまとめた`items`、現在のページ、ページサイズ、総件数、総ページ数が含まれます。並び順はシリーズID、記事の表示順、記事IDです。
