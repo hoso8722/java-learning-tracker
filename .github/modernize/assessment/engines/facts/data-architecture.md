@@ -1,6 +1,6 @@
 # Data Architecture & Persistence Layer
 
-The application now connects to a local PostgreSQL database and applies an initial Flyway migration for the `articles` and `learning_progress` tables. Java entity mappings and repositories remain planned for later phases.
+The application stores article catalog data and learning progress in PostgreSQL, with Flyway managing the schema and Spring JDBC repositories handling persistence. Article registration creates the article and its initial learning-progress row in one transaction.
 
 ## Database Configuration
 
@@ -14,11 +14,11 @@ The database is provided by Docker Compose and bound to the host loopback interf
 
 | Service | Tables Owned | ORM Framework | Caching | Notes |
 |---|---|---|---|---|
-| java-learning-tracker | `articles`, `learning_progress` | None; Spring JDBC and Flyway are used for database access and migrations | None | One local PostgreSQL database; the initial schema exists, but Java entities and repositories do not |
+| java-learning-tracker | `articles`, `learning_progress` | None; Spring JDBC repositories and Flyway | None | Article registration writes both tables in one transaction |
 
 ## Entity Model
 
-The database schema separates article catalog data from per-article learning state. Article and LearningProgress have a one-to-one relationship; Java entity mappings and article registration behavior will be added in later phases.
+The database schema separates article catalog data from per-article learning state. Article and LearningProgress have a one-to-one relationship. The application uses an Article record as a JDBC-mapped value and does not use ORM entity mappings.
 
 <!-- mermaid-checked: every attribute is `<type> <name> [<key>] ["<description>"]` with at most one of PK/FK/UK, no \n in descriptions, no {} in descriptions, every relationship label is double-quoted -->
 ~~~mermaid
@@ -44,16 +44,16 @@ erDiagram
     }
 ~~~
 
-The design source is [data-model.md](../../../../../docs/data-model.md). The migration creates the tables and constraints, but entity classes, ORM mappings, transaction annotations, and repositories do not exist yet.
+The design source is [data-model.md](../../../../../docs/data-model.md). The V1 migration creates the tables and constraints. Article registration uses a transaction across the article and initial progress inserts.
 
 ## Key Repository Methods
 
 | Service | Repository | Notable Methods | Purpose |
 |---|---|---|---|
-| java-learning-tracker | ArticleRepository, planned | `findById`, paged search by optional series, status, and text | Load an article or return a filtered and paged catalog |
-| java-learning-tracker | LearningProgressRepository, planned | `findByArticleId`, `save` | Load and persist the progress associated with one article |
+| java-learning-tracker | `ArticleRepository` (`src/main/java/dev/learningtracker/article/ArticleRepository.java`) | `insert(NewArticle): Article` | Insert an article and return its database-generated timestamps |
+| java-learning-tracker | `LearningProgressRepository` (`src/main/java/dev/learningtracker/progress/LearningProgressRepository.java`) | `createInitialProgress(String): void` | Create the default NOT_STARTED progress row for a registered article |
 
-The method names are conceptual and will be aligned with the selected Spring Data JPA approach during implementation. No repository interface exists yet.
+Both repositories use Spring JDBC. Article uniqueness is enforced by the database primary key, and the application translates duplicate-key errors into HTTP 409.
 
 ## Caching Strategy
 
@@ -61,7 +61,7 @@ No application cache is planned for the initial version. The local article catal
 
 ## Data Ownership Boundaries
 
-The application owns its Article and LearningProgress tables in a database dedicated to this application. Application services and repositories will be added in later phases; there are no other services, shared database consumers, or cross-service data access paths.
+The application owns its Article and LearningProgress tables in a database dedicated to this application. Article registration coordinates both repository writes in one transaction. There are no other services, shared database consumers, or cross-service data access paths.
 
 The application will not read, edit, or synchronize the source blog's Markdown files. Article identifiers and metadata will be entered through the API in the initial version.
 

@@ -42,3 +42,21 @@ curl --fail http://127.0.0.1:8080/actuator/health
 ```
 
 正常時は応答に`"status":"UP"`が含まれ、DB接続もhealth checkに含まれます。アプリは`127.0.0.1`だけで待ち受けるため、別の端末から接続できません。停止するときはアプリを起動したターミナルで`Ctrl+C`を押し、DBは`docker compose down`で停止します。DBのデータは名前付きボリュームに残ります。
+
+## 記事を登録する
+
+アプリの起動中に`POST /api/v1/articles`へJSONを送ると、記事と未着手の学習状況を登録できます。記事IDとシリーズIDは小文字英数字をハイフンで区切り、タイトルを空にせず、`sortOrder`に0以上の数値を指定します。
+
+```bash
+curl --include --request POST http://127.0.0.1:8080/api/v1/articles \
+  --header "Content-Type: application/json" \
+  --data '{
+    "id": "java-basics-01",
+    "title": "Javaの基本",
+    "seriesId": "java-basics",
+    "url": null,
+    "sortOrder": 1
+  }'
+```
+
+登録に成功するとHTTP `201 Created`と記事情報が返ります。同じ記事IDを再度登録するとHTTP `409 Conflict`、入力に不備がある場合はHTTP `400 Bad Request`になります。

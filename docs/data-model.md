@@ -41,6 +41,8 @@ Article 1 ─── 0..1 LearningProgress
 ## 4. 制約と振る舞い
 
 - Articleの`id`は一意とし、重複登録を拒否する
+- 記事IDとシリーズIDは小文字英数字をハイフンで区切った形式とし、タイトルは空にできない
+- `sortOrder`は0以上とし、記事URLは省略できる
 - Articleを登録すると、対応するLearningProgressを未着手状態で作成する
 - LearningProgressはArticleなしでは作成できない
 - 初期版では記事削除APIを提供しない。誤操作による学習メモの消失を避ける
