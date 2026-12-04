@@ -26,11 +26,26 @@ Javaの記事を読みながら、学習状況、メモ、疑問点、演習の�
 
 JDK 21とDocker Composeを用意します。`.env.example`を`.env`へコピーし、ローカル利用専用の`DB_USER`と`DB_PASSWORD`を設定してください。`.env`はGit管理対象外です。
 
+### WSL2でDocker Desktopを使う場合
+
+Docker Desktopの設定でWSL2ディストリビューションとの連携を有効にします。
+
+1. Docker Desktopを起動し、**Settings > General**で**Use the WSL 2 based engine**を有効にします。
+2. **Settings > Resources > WSL Integration**で、使用するディストリビューション（例: Ubuntu）の連携を有効にし、**Apply & restart**を選びます。
+3. WSL2のターミナルを開き、プロジェクトのディレクトリでDocker CLIとComposeが使えることを確認します。
+
+```bash
+docker --version
+docker compose version
+```
+
+Docker DesktopのWSL連携を使う場合、WSLディストリビューション内にDocker Engineを別途インストールする必要はありません。プロジェクトはWindows側の`/mnt/c`配下ではなく、WSLのホームディレクトリ配下（例: `~/java-learning-tracker`）に置くと、ファイルアクセスやビルドが快適です。
+
 ```bash
 cp .env.example .env
 docker compose up -d --wait
 ./mvnw test
-./mvnw spring-boot:run
+SERVER_PORT=8081 ./mvnw spring-boot:run
 ```
 
 PostgreSQLはホストの`127.0.0.1:5433`だけで待ち受けます。このプロジェクトでは、標準の5432番ポートと区別するため、ホスト側に5433番を割り当てています。`.env`の接続先を変更する場合は、[compose.yaml](compose.yaml)のホスト側ポートも合わせて変更してください。
@@ -38,7 +53,7 @@ PostgreSQLはホストの`127.0.0.1:5433`だけで待ち受けます。このプ
 アプリの起動後、別のターミナルからhealth endpointを確認します。
 
 ```bash
-curl --fail http://127.0.0.1:8080/actuator/health
+curl --fail http://127.0.0.1:8081/actuator/health
 ```
 
 正常時は応答に`"status":"UP"`が含まれ、DB接続もhealth checkに含まれます。アプリは`127.0.0.1`だけで待ち受けるため、別の端末から接続できません。停止するときはアプリを起動したターミナルで`Ctrl+C`を押し、DBは`docker compose down`で停止します。DBのデータは名前付きボリュームに残ります。
@@ -48,7 +63,7 @@ curl --fail http://127.0.0.1:8080/actuator/health
 アプリの起動中に`POST /api/v1/articles`へJSONを送ると、記事と未着手の学習状況を登録できます。記事IDとシリーズIDは小文字英数字をハイフンで区切り、タイトルを空にせず、`sortOrder`に0以上の数値を指定します。
 
 ```bash
-curl --include --request POST http://127.0.0.1:8080/api/v1/articles \
+curl --include --request POST http://127.0.0.1:8081/api/v1/articles \
   --header "Content-Type: application/json" \
   --data '{
     "id": "java-basics-01",
@@ -66,13 +81,13 @@ curl --include --request POST http://127.0.0.1:8080/api/v1/articles \
 記事IDを指定すると記事情報と学習状況を取得できます。登録されていないIDにはHTTP `404 Not Found`が返ります。
 
 ```bash
-curl --fail http://127.0.0.1:8080/api/v1/articles/java-basics-01
+curl --fail http://127.0.0.1:8081/api/v1/articles/java-basics-01
 ```
 
 記事一覧は`GET /api/v1/articles`で取得します。`page`は0始まりで、初期ページは0、初期件数は20件です。`size`には1から100までを指定できます。検索条件は後続フェーズで追加します。
 
 ```bash
-curl --fail "http://127.0.0.1:8080/api/v1/articles?page=0&size=20"
+curl --fail "http://127.0.0.1:8081/api/v1/articles?page=0&size=20"
 ```
 
 一覧の応答には記事と学習状況をまとめた`items`、現在のページ、ページサイズ、総件数、総ページ数が含まれます。並び順はシリーズID、記事の表示順、記事IDです。
@@ -82,8 +97,8 @@ curl --fail "http://127.0.0.1:8080/api/v1/articles?page=0&size=20"
 `GET /api/v1/articles/{articleId}/progress`で学習状況を取得し、`PUT`で状態やメモを置き換えます。`status`と`exerciseStatus`には`NOT_STARTED`、`IN_PROGRESS`、`COMPLETED`のいずれかを指定してください。`notes`と`questions`は省略可能なテキストで、`null`を指定すると値を消去します。
 
 ```bash
-curl --include http://127.0.0.1:8080/api/v1/articles/java-basics-01/progress
-curl --include --request PUT http://127.0.0.1:8080/api/v1/articles/java-basics-01/progress \
+curl --include http://127.0.0.1:8081/api/v1/articles/java-basics-01/progress
+curl --include --request PUT http://127.0.0.1:8081/api/v1/articles/java-basics-01/progress \
   --header "Content-Type: application/json" \
   --data '{
     "status": "IN_PROGRESS",
