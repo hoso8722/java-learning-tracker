@@ -1,9 +1,11 @@
 package dev.learningtracker;
 
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -324,6 +326,167 @@ class JavaLearningTrackerApplicationTests {
 		assertEquals(400, missingRequiredStatusResponse.statusCode());
 		assertTrue(invalidStatusResponse.body().contains("\"status\":400"));
 		assertTrue(missingRequiredStatusResponse.body().contains("\"errors\""));
+	}
+
+	@Test
+	void searchingByQueryMatchesArticleIdAndTitleIgnoringCase() throws Exception {
+		var seriesId = "search-" + UUID.randomUUID();
+		var alphaId = articleId + "-alpha";
+		var betaId = articleId + "-beta";
+		testArticleIds.add(alphaId);
+		testArticleIds.add(betaId);
+		var alphaCreate = postArticle(articleRequest(alphaId, "Javaの基礎", seriesId, 1));
+		var betaCreate = postArticle(articleRequest(betaId, "Springの入門", seriesId, 2));
+
+		var idMatch = get("/api/v1/articles?seriesId=" + seriesId + "&q=ALPHA");
+		var titleMatch = get("/api/v1/articles?seriesId=" + seriesId + "&q=spring");
+		var japaneseMatch = get("/api/v1/articles?seriesId=" + seriesId + "&q=" + encode("基礎"));
+
+		assertEquals(201, alphaCreate.statusCode());
+		assertEquals(201, betaCreate.statusCode());
+		assertEquals(200, idMatch.statusCode());
+		assertTrue(idMatch.body().contains("\"totalElements\":1"));
+		assertEquals(alphaId, firstArticleId(idMatch.body()));
+		assertEquals(200, titleMatch.statusCode());
+		assertTrue(titleMatch.body().contains("\"totalElements\":1"));
+		assertEquals(betaId, firstArticleId(titleMatch.body()));
+		assertEquals(200, japaneseMatch.statusCode());
+		assertTrue(japaneseMatch.body().contains("\"totalElements\":1"));
+		assertEquals(alphaId, firstArticleId(japaneseMatch.body()));
+	}
+
+	@Test
+	void queryTreatsWildcardCharactersAsLiterals() throws Exception {
+		var seriesId = "search-" + UUID.randomUUID();
+		var createResponse = postArticle(articleRequest(articleId, "Javaの基礎", seriesId, 1));
+
+		var percent = get("/api/v1/articles?seriesId=" + seriesId + "&q=" + encode("%"));
+		var underscore = get("/api/v1/articles?seriesId=" + seriesId + "&q=" + encode("_"));
+
+		assertEquals(201, createResponse.statusCode());
+		assertEquals(200, percent.statusCode());
+		assertTrue(percent.body().contains("\"totalElements\":0"));
+		assertTrue(percent.body().contains("\"items\":[]"));
+		assertEquals(200, underscore.statusCode());
+		assertTrue(underscore.body().contains("\"totalElements\":0"));
+	}
+
+	@Test
+	void filteringBySeriesIdReturnsOnlyThatSeries() throws Exception {
+		var firstSeries = "search-" + UUID.randomUUID();
+		var secondSeries = "search-" + UUID.randomUUID();
+		var secondArticleId = articleId + "-second";
+		testArticleIds.add(secondArticleId);
+		postArticle(articleRequest(articleId, "1つ目のシリーズ", firstSeries, 1));
+		postArticle(articleRequest(secondArticleId, "2つ目のシリーズ", secondSeries, 1));
+
+		var response = get("/api/v1/articles?seriesId=" + firstSeries);
+
+		assertEquals(200, response.statusCode());
+		assertTrue(response.body().contains("\"totalElements\":1"));
+		assertEquals(articleId, firstArticleId(response.body()));
+	}
+
+	@Test
+	void filteringByStatusReturnsOnlyThatStatus() throws Exception {
+		var seriesId = "search-" + UUID.randomUUID();
+		var startedId = articleId + "-started";
+		testArticleIds.add(startedId);
+		postArticle(articleRequest(articleId, "未着手の記事", seriesId, 1));
+		postArticle(articleRequest(startedId, "学習中の記事", seriesId, 2));
+		var updateResponse = put("/api/v1/articles/" + startedId + "/progress", """
+				{
+					"status": "IN_PROGRESS",
+					"notes": null,
+					"questions": null,
+					"exerciseStatus": "NOT_STARTED"
+				}
+				""");
+
+		var inProgress = get("/api/v1/articles?seriesId=" + seriesId + "&status=IN_PROGRESS");
+		var notStarted = get("/api/v1/articles?seriesId=" + seriesId + "&status=NOT_STARTED");
+
+		assertEquals(200, updateResponse.statusCode());
+		assertTrue(inProgress.body().contains("\"totalElements\":1"));
+		assertEquals(startedId, firstArticleId(inProgress.body()));
+		assertTrue(notStarted.body().contains("\"totalElements\":1"));
+		assertEquals(articleId, firstArticleId(notStarted.body()));
+	}
+
+	@Test
+	void combinedConditionsMustAllMatch() throws Exception {
+		var seriesId = "search-" + UUID.randomUUID();
+		var alphaId = articleId + "-alpha";
+		var betaId = articleId + "-beta";
+		testArticleIds.add(alphaId);
+		testArticleIds.add(betaId);
+		postArticle(articleRequest(alphaId, "未着手の記事", seriesId, 1));
+		postArticle(articleRequest(betaId, "学習中の記事", seriesId, 2));
+		put("/api/v1/articles/" + betaId + "/progress", """
+				{
+					"status": "IN_PROGRESS",
+					"notes": null,
+					"questions": null,
+					"exerciseStatus": "NOT_STARTED"
+				}
+				""");
+
+		var noMatch = get("/api/v1/articles?seriesId=" + seriesId + "&q=alpha&status=IN_PROGRESS");
+		var match = get("/api/v1/articles?seriesId=" + seriesId + "&q=beta&status=IN_PROGRESS");
+
+		assertTrue(noMatch.body().contains("\"totalElements\":0"));
+		assertTrue(match.body().contains("\"totalElements\":1"));
+		assertEquals(betaId, firstArticleId(match.body()));
+	}
+
+	@Test
+	void searchResultsKeepPagingAndOrderWithoutDuplicates() throws Exception {
+		var seriesId = "search-" + UUID.randomUUID();
+		var secondArticleId = articleId + "-b";
+		var thirdArticleId = articleId + "-c";
+		testArticleIds.add(secondArticleId);
+		testArticleIds.add(thirdArticleId);
+		postArticle(articleRequest(articleId, "1本目", seriesId, 1));
+		postArticle(articleRequest(secondArticleId, "2本目", seriesId, 1));
+		postArticle(articleRequest(thirdArticleId, "3本目", seriesId, 2));
+		var base = "/api/v1/articles?seriesId=" + seriesId + "&size=1&page=";
+
+		var firstPage = get(base + 0);
+		var secondPage = get(base + 1);
+		var thirdPage = get(base + 2);
+		var outOfRangePage = get(base + 3);
+
+		assertTrue(firstPage.body().contains("\"totalElements\":3"));
+		assertTrue(firstPage.body().contains("\"totalPages\":3"));
+		assertEquals(articleId, firstArticleId(firstPage.body()));
+		assertEquals(secondArticleId, firstArticleId(secondPage.body()));
+		assertEquals(thirdArticleId, firstArticleId(thirdPage.body()));
+		assertEquals(200, outOfRangePage.statusCode());
+		assertTrue(outOfRangePage.body().contains("\"items\":[]"));
+		assertTrue(outOfRangePage.body().contains("\"totalElements\":3"));
+	}
+
+	@Test
+	void invalidStatusReturnsBadRequest() throws Exception {
+		var response = get("/api/v1/articles?status=INVALID");
+
+		assertEquals(400, response.statusCode());
+		assertTrue(response.body().contains("\"status\":400"));
+	}
+
+	@Test
+	void blankConditionsAreTreatedAsNotSpecified() throws Exception {
+		postArticle(articleRequest(articleId, "Javaの基礎", "java-basics", 1));
+
+		var withoutConditions = get("/api/v1/articles?size=5");
+		var blankConditions = get("/api/v1/articles?size=5&q=%20&seriesId=%20");
+
+		assertEquals(200, blankConditions.statusCode());
+		assertEquals(withoutConditions.body(), blankConditions.body());
+	}
+
+	private String encode(String value) {
+		return URLEncoder.encode(value, StandardCharsets.UTF_8);
 	}
 
 	private HttpResponse<String> postArticle(String requestBody) throws Exception {

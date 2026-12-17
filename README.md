@@ -49,7 +49,7 @@ Docker DesktopのWSL連携を使う場合、WSLディストリビューション
 cp .env.example .env
 docker compose up -d --wait
 ./mvnw test
-SERVER_PORT=8081 ./mvnw spring-boot:run
+./mvnw spring-boot:run
 ```
 
 PostgreSQLはホストの`127.0.0.1:5433`だけで待ち受けます。このプロジェクトでは、標準の5432番ポートと区別するため、ホスト側に5433番を割り当てています。`.env`の接続先を変更する場合は、[compose.yaml](compose.yaml)のホスト側ポートも合わせて変更してください。
@@ -57,7 +57,7 @@ PostgreSQLはホストの`127.0.0.1:5433`だけで待ち受けます。このプ
 アプリの起動後、別のターミナルからhealth endpointを確認します。
 
 ```bash
-curl --fail http://127.0.0.1:8081/actuator/health
+curl --fail http://127.0.0.1:8080/actuator/health
 ```
 
 正常時は応答に`"status":"UP"`が含まれ、DB接続もhealth checkに含まれます。アプリは`127.0.0.1`だけで待ち受けるため、別の端末から接続できません。停止するときはアプリを起動したターミナルで`Ctrl+C`を押し、DBは`docker compose down`で停止します。DBのデータは名前付きボリュームに残ります。
@@ -67,7 +67,7 @@ curl --fail http://127.0.0.1:8081/actuator/health
 アプリの起動中に`POST /api/v1/articles`へJSONを送ると、記事と未着手の学習状況を登録できます。記事IDとシリーズIDは小文字英数字をハイフンで区切り、タイトルを空にせず、`sortOrder`に0以上の数値を指定します。
 
 ```bash
-curl --include --request POST http://127.0.0.1:8081/api/v1/articles \
+curl --include --request POST http://127.0.0.1:8080/api/v1/articles \
   --header "Content-Type: application/json" \
   --data '{
     "id": "java-basics-01",
@@ -85,24 +85,41 @@ curl --include --request POST http://127.0.0.1:8081/api/v1/articles \
 記事IDを指定すると記事情報と学習状況を取得できます。登録されていないIDにはHTTP `404 Not Found`が返ります。
 
 ```bash
-curl --fail http://127.0.0.1:8081/api/v1/articles/java-basics-01
+curl --fail http://127.0.0.1:8080/api/v1/articles/java-basics-01
 ```
 
 記事一覧は`GET /api/v1/articles`で取得します。`page`は0始まりで、初期ページは0、初期件数は20件です。`size`には1から100までを指定できます。検索条件は後続フェーズで追加します。
 
 ```bash
-curl --fail "http://127.0.0.1:8081/api/v1/articles?page=0&size=20"
+curl --fail "http://127.0.0.1:8080/api/v1/articles?page=0&size=20"
 ```
 
 一覧の応答には記事と学習状況をまとめた`items`、現在のページ、ページサイズ、総件数、総ページ数が含まれます。並び順はシリーズID、記事の表示順、記事IDです。
+
+## 記事を検索する
+
+`GET /api/v1/articles`は、query parameterで一覧を絞り込めます。指定した条件をすべて満たす記事だけが返ります。
+
+| query parameter | 内容 |
+| --- | --- |
+| `q` | 記事IDまたはタイトルの部分一致。大文字小文字は区別しません。`%`と`_`は文字として扱います |
+| `seriesId` | シリーズIDが一致する記事 |
+| `status` | 学習状態が一致する記事。`NOT_STARTED`、`IN_PROGRESS`、`COMPLETED`のいずれか |
+| `page`、`size` | 検索結果のページ指定。初期値は`0`と`20` |
+
+```bash
+curl --fail "http://127.0.0.1:8080/api/v1/articles?q=java&seriesId=java-basics&status=IN_PROGRESS"
+```
+
+空文字や空白だけの`q`と`seriesId`は、指定しなかった場合と同じです。`status`に定義にない値を指定するとHTTP `400 Bad Request`になります。該当する記事がない場合は、HTTP `200 OK`で`items`が空、`totalElements`と`totalPages`が`0`の応答を返します。
 
 ## 学習状況を更新する
 
 `GET /api/v1/articles/{articleId}/progress`で学習状況を取得し、`PUT`で状態やメモを置き換えます。`status`と`exerciseStatus`には`NOT_STARTED`、`IN_PROGRESS`、`COMPLETED`のいずれかを指定してください。`notes`と`questions`は省略可能なテキストで、`null`を指定すると値を消去します。
 
 ```bash
-curl --include http://127.0.0.1:8081/api/v1/articles/java-basics-01/progress
-curl --include --request PUT http://127.0.0.1:8081/api/v1/articles/java-basics-01/progress \
+curl --include http://127.0.0.1:8080/api/v1/articles/java-basics-01/progress
+curl --include --request PUT http://127.0.0.1:8080/api/v1/articles/java-basics-01/progress \
   --header "Content-Type: application/json" \
   --data '{
     "status": "IN_PROGRESS",

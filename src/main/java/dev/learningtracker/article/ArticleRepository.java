@@ -3,6 +3,7 @@ package dev.learningtracker.article;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,23 +63,61 @@ public class ArticleRepository {
 		return entries.stream().findFirst();
 	}
 
-	public List<ArticleCatalogEntry> findCatalogPage(int size, long offset) {
+	public List<ArticleCatalogEntry> findCatalogPage(
+			ArticleSearchCriteria criteria,
+			int size,
+			long offset) {
+		SqlCondition condition = buildCondition(criteria);
+		List<Object> parameters = new ArrayList<>(condition.parameters());
+		parameters.add(size);
+		parameters.add(offset);
 		return jdbcTemplate.query(
-				CATALOG_SELECT + """
+				CATALOG_SELECT + condition.where() + """
 						ORDER BY a.series_id, a.sort_order, a.id
 						LIMIT ? OFFSET ?
 						""",
 				CATALOG_ENTRY_ROW_MAPPER,
-				size,
-				offset);
+				parameters.toArray());
 	}
 
-	public long count() {
-		return jdbcTemplate.queryForObject("""
+	public long count(ArticleSearchCriteria criteria) {
+		SqlCondition condition = buildCondition(criteria);
+		return jdbcTemplate.queryForObject(
+				"""
 				SELECT COUNT(*)
 				FROM articles a
 				JOIN learning_progress p ON p.article_id = a.id
-				""", Long.class);
+				""" + condition.where(),
+				Long.class,
+				condition.parameters().toArray());
+	}
+
+	private static SqlCondition buildCondition(ArticleSearchCriteria criteria) {
+		List<String> conditions = new ArrayList<>();
+		List<Object> parameters = new ArrayList<>();
+		if (criteria.query() != null) {
+			String pattern = "%" + escapeLike(criteria.query()) + "%";
+			conditions.add("(a.id ILIKE ? ESCAPE '\\' OR a.title ILIKE ? ESCAPE '\\')");
+			parameters.add(pattern);
+			parameters.add(pattern);
+		}
+		if (criteria.seriesId() != null) {
+			conditions.add("a.series_id = ?");
+			parameters.add(criteria.seriesId());
+		}
+		if (criteria.status() != null) {
+			conditions.add("p.status = ?");
+			parameters.add(criteria.status().name());
+		}
+		String where = conditions.isEmpty() ? "" : "WHERE " + String.join(" AND ", conditions) + "\n";
+		return new SqlCondition(where, parameters);
+	}
+
+	private static String escapeLike(String value) {
+		return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+	}
+
+	private record SqlCondition(String where, List<Object> parameters) {
 	}
 
 	private static Article mapArticle(ResultSet resultSet, int rowNumber) throws SQLException {

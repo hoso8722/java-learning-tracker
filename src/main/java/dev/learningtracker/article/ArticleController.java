@@ -14,6 +14,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import dev.learningtracker.progress.LearningStatus;
+
 @RestController
 @RequestMapping("/api/v1/articles")
 public class ArticleController {
@@ -43,6 +45,9 @@ public class ArticleController {
 
 	@GetMapping
 	public ArticlePageResponse findPage(
+			@RequestParam(required = false) String q,
+			@RequestParam(required = false) String seriesId,
+			@RequestParam(required = false) LearningStatus status,
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size) {
 		if (page < 0) {
@@ -51,6 +56,7 @@ public class ArticleController {
 		if (size < 1 || size > MAX_PAGE_SIZE) {
 			throw new InvalidPaginationException("size must be between 1 and 100.");
 		}
-		return articleService.findPage(page, size);
+		ArticleSearchCriteria criteria = ArticleSearchCriteria.of(q, seriesId, status);
+		return articleService.findPage(criteria, page, size);
 	}
 }

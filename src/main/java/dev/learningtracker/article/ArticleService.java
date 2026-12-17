@@ -46,10 +46,10 @@ public class ArticleService {
 	}
 
 	@Transactional(readOnly = true)
-	public ArticlePageResponse findPage(int page, int size) {
-		long totalElements = articleRepository.count();
+	public ArticlePageResponse findPage(ArticleSearchCriteria criteria, int page, int size) {
+		long totalElements = articleRepository.count(criteria);
 		long offset = (long) page * size;
-		List<ArticleDetailResponse> items = articleRepository.findCatalogPage(size, offset).stream()
+		List<ArticleDetailResponse> items = articleRepository.findCatalogPage(criteria, size, offset).stream()
 				.map(ArticleDetailResponse::from)
 				.toList();
 		long totalPages = totalElements / size + (totalElements % size == 0 ? 0 : 1);
